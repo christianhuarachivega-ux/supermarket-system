@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Entorno / IDE
+.venv/
+venv/
+.vscode/
+
+# Archivos locales / temporales de Office y configuracion local
+01_Sistema/supermarket.clave
+~$*.docx
+~$*.pptx
+*.tmp
+
+# Ficha de evaluacion docente (archivo de referencia externo)
+Ficha_Evaluacion_*.docx
