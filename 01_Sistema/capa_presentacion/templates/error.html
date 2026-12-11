@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="tarjeta mensaje-central">
+  <div class="icono-grande" style="background:var(--aviso-f);color:var(--aviso)"><i class="bi bi-compass"></i></div>
+  <div class="text-secondary fw-semibold">Error {{ codigo }}</div>
+  <h1 class="h3 fw-bold">{{ titulo }}</h1>
+  <p class="text-secondary">{{ mensaje }}</p>
+  <a class="btn btn-marca" href="{{ url_for('interfaz.inicio') }}"><i class="bi bi-arrow-left"></i> Volver al inicio</a>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% with mensajes = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in mensajes %}
+    {% if cat == 'uml' %}
+      <div class="alert-uml uml"><i class="bi bi-code-slash"></i> {{ msg }}</div>
+    {% else %}
+      {% set icono = {'success': 'bi-check-circle-fill', 'danger': 'bi-x-octagon-fill', 'warning': 'bi-exclamation-triangle-fill'}.get(cat, 'bi-info-circle-fill') %}
+      <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert">
+        <i class="bi {{ icono }}"></i><span>{{ msg }}</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button></div>
+    {% endif %}
+  {% endfor %}
+{% endwith %}

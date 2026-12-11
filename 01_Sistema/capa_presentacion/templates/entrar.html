@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titulo %}Iniciar sesión{% endblock %}
+{% block pagina %}
+<div class="pantalla-login">
+  <section class="login-marca">
+    <div>
+      <span class="logo"><i class="bi bi-cart3"></i></span>
+      <h1>SuperMarket System</h1>
+      <p>Ventas, inventario, compras y personal del supermercado en un solo lugar.</p>
+      <div class="login-modulos">
+        <div><i class="bi bi-cart3" style="color:#FFB067"></i> Ventas y cobro</div>
+        <div><i class="bi bi-box-seam" style="color:#8DB9F0"></i> Inventario</div>
+        <div><i class="bi bi-truck" style="color:#8FDCAE"></i> Compras</div>
+        <div><i class="bi bi-people" style="color:#F2A2B4"></i> Personal</div>
+      </div>
+    </div>
+    <small style="color:#8EA0BA">INF422 · Ingeniería de Software I · UAGRM – FINI</small>
+  </section>
+
+  <section class="login-form">
+    <div class="caja">
+      <h2>Iniciar sesión</h2>
+      <p class="text-secondary mb-4">Ingrese su usuario y contraseña para continuar.</p>
+      {% include "_mensajes.html" %}
+      <form method="post" action="{{ url_for('interfaz.entrar') }}" autocomplete="on">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label class="form-label" for="usuario">Usuario</label>
+        <div class="input-group mb-3">
+          <span class="input-group-text"><i class="bi bi-person-circle"></i></span>
+          <input class="form-control" id="usuario" name="usuario" value="{{ usuario }}" required autofocus autocomplete="username"
+                 autocapitalize="none" spellcheck="false">
+        </div>
+        <label class="form-label" for="contrasena">Contraseña</label>
+        <div class="input-group mb-4">
+          <span class="input-group-text"><i class="bi bi-lock"></i></span>
+          <input class="form-control" id="contrasena" name="contrasena" type="password" required autocomplete="current-password">
+          <button class="btn btn-claro" type="button" id="verContrasena" title="Mostrar u ocultar la contraseña"><i class="bi bi-eye"></i></button>
+        </div>
+        <button class="btn btn-acento btn-lg w-100"><i class="bi bi-box-arrow-in-right"></i> Entrar</button>
+      </form>
+      <p class="small text-secondary mt-4 mb-0"><i class="bi bi-shield-lock"></i> Cada empleado ve solo las opciones de su cargo.
+        Si olvidó su contraseña, pídale al Dueño o al Administrador que le asigne una nueva.</p>
+      <p class="uml small mb-0">Atributos de Empleado: <span class="uml-chip">usuario</span> <span class="uml-chip">contrasena</span>
+        · el <span class="uml-chip">cargo</span> define el actor del diagrama de casos de uso.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("verContrasena").addEventListener("click", function () {
+  const c = document.getElementById("contrasena"), ver = c.type === "password";
+  c.type = ver ? "text" : "password";
+  this.innerHTML = ver ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+});
+</script>
+{% endblock %}
