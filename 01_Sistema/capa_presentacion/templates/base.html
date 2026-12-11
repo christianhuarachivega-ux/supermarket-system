@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block titulo %}SuperMarket System{% endblock %} · SuperMarket System</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+  <script>try { if (localStorage.getItem("supermarket.detallesTecnicos") === "1") document.documentElement.classList.add("modo-tecnico"); } catch (e) {}</script>
+</head>
+<body>
+{% block pagina %}
+{% if not empleado %}
+<div class="principal" style="min-height:100vh">
+  <header class="barra"><a class="marca-app p-0" href="{{ url_for('interfaz.entrar') }}" style="color:var(--marca)">
+    <span class="logo"><i class="bi bi-cart3"></i></span><span><b>SuperMarket</b><small class="text-secondary">System</small></span></a></header>
+  <main class="contenido mx-auto">{% include "_mensajes.html" %}{% block contenido_simple %}{{ self.contenido() }}{% endblock %}</main>
+</div>
+{% else %}
+<div class="app">
+  <aside class="lateral offcanvas-lg offcanvas-start no-imprimir" tabindex="-1" id="menuLateral" aria-label="Menú">
+    <div class="d-flex align-items-center justify-content-between">
+      <a class="marca-app" href="{{ url_for('interfaz.inicio') }}">
+        <span class="logo"><i class="bi bi-cart3"></i></span>
+        <span><b>SuperMarket</b><small>System</small></span>
+      </a>
+      <button type="button" class="btn-close btn-close-white me-3 d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#menuLateral" aria-label="Cerrar menú"></button>
+    </div>
+    <div class="menu-titulo">Menú <span class="uml-i">casos de uso</span></div>
+    <nav class="menu">
+      {% for endpoint, nombre, icono, actores, modulo in menu %}
+        <a href="{{ url_for(endpoint) }}" class="m-{{ modulo }} {{ 'activo' if request.endpoint == endpoint }}">
+          <span class="ico"><i class="bi {{ icono }}"></i></span><span>{{ nombre }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="pie">
+      <div class="uml">Actor: <b>{{ empleado.actor }}</b> · {{ menu|length }} casos de uso
+        {% if not es_admin %}<br>Registrar pago está incluido («include») en Registrar ventas.{% endif %}</div>
+      <div>SuperMarket System · INF422</div>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="barra no-imprimir">
+      <button class="btn btn-claro boton-menu d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-label="Abrir menú">
+        <i class="bi bi-list"></i></button>
+      <div class="ms-auto d-flex align-items-center gap-3">
+        <div class="form-check form-switch interruptor-tecnico" title="Muestra los nombres de clases y métodos de los diagramas UML">
+          <input class="form-check-input js-tecnico" type="checkbox" role="switch" id="modoTecnico">
+          <label class="form-check-label" for="modoTecnico"><i class="bi bi-code-slash"></i> <span class="etiqueta">Detalles técnicos</span></label>
+        </div>
+        <div class="usuario">
+          <span class="avatar {{ 'admin' if es_admin }}">{{ empleado.nombre[:1] }}{{ empleado.nombre.split(' ')[-1][:1] }}</span>
+          <span class="texto"><span class="nombre d-block">{{ empleado.nombre }}</span>
+            <span class="cargo">{{ empleado.cargo }} · <span class="chip-actor {{ 'admin' if es_admin }}">{{ empleado.actor }}</span></span></span>
+        </div>
+        <a class="btn btn-claro btn-sm" href="{{ url_for('interfaz.salir') }}" title="Cerrar sesión"><i class="bi bi-box-arrow-right"></i>
+          <span class="d-none d-md-inline">Salir</span></a>
+      </div>
+    </header>
+
+    <main class="contenido">
+      {% include "_mensajes.html" %}
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+<div class="modal fade" id="modalConfirmar" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-body text-center p-4">
+    <div class="mensaje-central m-0"><div class="icono-grande" style="background:var(--aviso-f);color:var(--aviso)"><i class="bi bi-exclamation-triangle-fill"></i></div></div>
+    <h5 class="fw-bold">¿Está seguro?</h5>
+    <p class="text-secondary js-mensaje mb-4"></p>
+    <div class="d-flex gap-2 justify-content-center">
+      <button type="button" class="btn btn-claro" data-bs-dismiss="modal">Cancelar</button>
+      <button type="button" class="btn btn-danger js-aceptar">Sí, continuar</button>
+    </div>
+  </div>
+</div></div></div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
