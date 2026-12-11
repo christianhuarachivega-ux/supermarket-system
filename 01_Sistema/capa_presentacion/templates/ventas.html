@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block titulo %}Registrar ventas{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div class="icono i-ventas"><i class="bi bi-cart3"></i></div>
+  <div><h1>Registrar ventas</h1>
+    <p>Agregue los productos, cobre y entregue el comprobante.</p>
+    <div class="uml">Caso de uso <b>Registrar ventas «include» Registrar pago</b> · Actores: Empleado y Cliente · Componente Gestión de Ventas (IVentas)
+      <button class="btn btn-sm btn-claro ms-2 py-0" data-bs-toggle="collapse" data-bs-target="#pasos"><i class="bi bi-diagram-3"></i> Pasos del diagrama de secuencia</button></div>
+  </div>
+</div>
+<div class="collapse uml mb-3" id="pasos"><div class="tarjeta small">
+  <b>Al presionar «Cobrar» el sistema sigue el diagrama de secuencia:</b>
+  <ol class="mb-0 mt-1">
+    <li>registrar venta → <span class="uml-chip">2: registrarVenta(items, metodoPago)</span> → <span class="uml-chip">3: «create» Venta</span></li>
+    <li>Por cada producto: <span class="uml-chip">4: consultarStock()</span>; si hay stock: <span class="uml-chip">5: agregarDetalle()</span>
+      (<span class="uml-chip">5.1 «create» DetalleVenta</span>, <span class="uml-chip">5.2 calcularSubtotal()</span>) y <span class="uml-chip">6: reducirStock(cantidad)</span>; si no: «stock insuficiente».</li>
+    <li><span class="uml-chip">7: calcularTotal()</span> → <span class="uml-chip">8: «create» Pago</span> → <span class="uml-chip">9: procesarPago()</span> →
+      <span class="uml-chip">9.1: validarPago()</span> → <span class="uml-chip">10: confirmarVenta()</span> → comprobante.</li>
+  </ol></div></div>
+
+<div class="row g-4">
+  <div class="col-lg-7 col-xl-8">
+    <div class="tarjeta mb-3">
+      <div class="row g-2">
+        <div class="col-md-7"><div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input id="busqueda" class="form-control" placeholder="Buscar producto por nombre o código" type="search"></div></div>
+        <div class="col-md-5"><div class="input-group"><span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+          <input id="codigo" class="form-control" placeholder="Código de barras y Enter" inputmode="numeric"></div></div>
+      </div>
+      <div class="filtros-pos" id="categorias">
+        <button class="chip-cat activo" data-cat="">Todas</button>
+        {% for c in categorias %}<button class="chip-cat" data-cat="{{ c.idCategoria }}">{{ c.nombre }}</button>{% endfor %}
+      </div>
+    </div>
+    <div class="catalogo" id="catalogo"></div>
+  </div>
+
+  <div class="col-lg-5 col-xl-4">
+    <div class="tarjeta carrito" id="ventaActual">
+      <h2><i class="bi bi-receipt"></i> Venta actual</h2>
+      <label class="form-label" for="cliente">Cliente <span class="text-secondary fw-normal">(opcional)</span> <span class="uml-i">Cliente 0..1</span></label>
+      <div class="input-group mb-2">
+        <select id="cliente" class="form-select"><option value="">Sin cliente</option></select>
+        <button class="btn btn-claro" id="btnEditarCliente" title="Actualizar datos del cliente" disabled><i class="bi bi-pencil-square"></i></button>
+        <button class="btn btn-claro" data-bs-toggle="modal" data-bs-target="#modalCliente" id="btnNuevoCliente" title="Registrar cliente nuevo"><i class="bi bi-person-plus"></i></button>
+      </div>
+      <div id="items" class="lineas"></div>
+      <div class="total-caja"><span>Total a cobrar</span><b id="total">Bs 0,00</b></div>
+
+      <div class="fw-bold mb-2"><i class="bi bi-cash-coin"></i> Pago <span class="uml-i">«include» Registrar pago</span></div>
+      <div class="metodos mb-2" role="group" aria-label="Método de pago">
+        <input type="radio" class="btn-check" name="metodo" id="mEfectivo" value="Efectivo" checked><label class="btn btn-metodo" for="mEfectivo"><i class="bi bi-cash-coin"></i> Efectivo</label>
+        <input type="radio" class="btn-check" name="metodo" id="mTarjeta" value="Tarjeta"><label class="btn btn-metodo" for="mTarjeta"><i class="bi bi-credit-card"></i> Tarjeta</label>
+        <input type="radio" class="btn-check" name="metodo" id="mQR" value="QR"><label class="btn btn-metodo" for="mQR"><i class="bi bi-qr-code"></i> QR</label>
+      </div>
+      <label class="form-label" for="monto">Monto recibido (Bs)</label>
+      <input id="monto" type="number" min="0" step="0.10" class="form-control monto-grande" placeholder="0,00" inputmode="decimal">
+      <div class="montos">
+        <button type="button" class="btn btn-claro" data-monto="exacto">Exacto</button>
+        {% for m in [10, 20, 50, 100, 200] %}<button type="button" class="btn btn-claro" data-monto="{{ m }}">Bs {{ m }}</button>{% endfor %}
+      </div>
+      <div class="cambio falta" id="cajaCambio"><span id="textoCambio">Falta</span><b id="cambio">Bs 0,00</b></div>
+      <div id="errorVenta" class="alert alert-danger py-2 mt-3 mb-0 d-none"></div>
+      <button id="registrar" class="btn btn-acento btn-lg w-100 mt-3" disabled><i class="bi bi-check2-circle"></i> Cobrar y registrar venta</button>
+      <button id="vaciar" class="btn btn-link w-100 text-secondary text-decoration-none mt-1"><i class="bi bi-trash3"></i> Vaciar venta</button>
+      <div class="atajos d-none d-lg-block"><kbd>Enter</kbd> en el monto: cobrar · <kbd>Esc</kbd>: vaciar · <kbd>F2</kbd>: código de barras</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalCliente" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="tituloCliente">Registrar cliente</h5><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+  <div class="modal-body">
+    <input type="hidden" id="cliId">
+    <label class="form-label" for="cliNombre">Nombre *</label><input id="cliNombre" class="form-control mb-3">
+    <label class="form-label" for="cliTelefono">Teléfono</label><input id="cliTelefono" class="form-control mb-3" inputmode="tel" placeholder="Ej.: 71234567">
+    <label class="form-label" for="cliCorreo">Correo</label><input id="cliCorreo" class="form-control" type="email" placeholder="nombre@correo.com">
+    <div class="uml">Al guardar cambios se usa <span class="uml-chip">Cliente.actualizarDatos()</span></div>
+    <div id="errorCliente" class="alert alert-danger py-2 mt-3 mb-0 d-none"></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-claro" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-marca" id="guardarCliente">Guardar cliente</button></div>
+</div></div></div>
+
+<!-- Solo en el celular: barra fija con el total, para cobrar sin bajar por todo el catálogo -->
+<div class="barra-cobro d-lg-none d-none" id="barraCobro">
+  <div><span id="barraCantidad">0 productos</span><b id="barraTotal">Bs 0,00</b></div>
+  <button type="button" class="btn btn-acento" id="irACobrar"><i class="bi bi-cash-coin"></i> Cobrar</button>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>const URL_TICKET = "{{ url_for('interfaz.ticket', id_venta=0) }}".replace(/0$/, "");</script>
+<script src="{{ url_for('static', filename='js/ventas.js') }}"></script>
+{% endblock %}

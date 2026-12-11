@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block titulo %}Consultar y actualizar inventario{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div class="icono i-inventario"><i class="bi bi-box-seam"></i></div>
+  <div><h1>Consultar y actualizar inventario</h1>
+    <p>Revise existencias, precios y productos con bajo stock mínimo.</p>
+    <div class="uml">Clases Categoria, Producto e Inventario · <span class="uml-chip">consultarStock()</span> <span class="uml-chip">actualizarPrecio()</span>
+      <span class="uml-chip">aumentarStock()</span> <span class="uml-chip">reducirStock()</span> <span class="uml-chip">verificarStock()</span></div></div>
+  <div class="acciones">
+    <button class="btn btn-claro" data-bs-toggle="modal" data-bs-target="#modalCategorias"><i class="bi bi-tags"></i> Categorías</button>
+    <button class="btn btn-marca" data-bs-toggle="modal" data-bs-target="#modalProducto"><i class="bi bi-plus-lg"></i> Nuevo producto</button>
+  </div>
+</div>
+
+<div class="resumen">
+  <div class="dato"><div class="ico" style="background:var(--inventario-f);color:var(--inventario)"><i class="bi bi-box-seam"></i></div>
+    <div><b>{{ resumen.total }}</b><span>Productos registrados</span></div></div>
+  <a class="dato text-decoration-none text-reset" href="{{ url_for('interfaz.inventario', bajo_minimo=1) }}">
+    <div class="ico" style="background:var(--aviso-f);color:var(--aviso)"><i class="bi bi-graph-down-arrow"></i></div>
+    <div><b>{{ resumen.bajo }}</b><span>Bajo stock mínimo</span></div></a>
+  <div class="dato"><div class="ico" style="background:var(--peligro-f);color:var(--peligro)"><i class="bi bi-archive"></i></div>
+    <div><b>{{ resumen.inactivos }}</b><span>Retirados de la venta</span></div></div>
+</div>
+
+<div class="tarjeta mb-3">
+  <form class="row g-2 align-items-center" method="get">
+    <div class="col-12 col-lg"><div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input name="busqueda" value="{{ filtros.busqueda }}" class="form-control" placeholder="Buscar por nombre o código" type="search"></div></div>
+    <div class="col-sm-6 col-lg-3"><select name="categoria" class="form-select" data-auto-enviar aria-label="Categoría"><option value="">Todas las categorías</option>
+      {% for c in categorias %}<option value="{{ c.idCategoria }}" {{ 'selected' if filtros.categoria == c.idCategoria }}>{{ c.nombre }}</option>{% endfor %}</select></div>
+    <div class="col-sm-6 col-lg-auto"><div class="form-check form-switch m-0 text-nowrap"><input class="form-check-input" type="checkbox" name="bajo_minimo" value="1" id="bm"
+      data-auto-enviar {{ 'checked' if filtros.bajo_minimo }}><label class="form-check-label" for="bm">Solo bajo stock mínimo</label></div></div>
+    <div class="col-12 col-lg-auto d-flex gap-2"><button class="btn btn-marca flex-grow-1 px-4"><i class="bi bi-search"></i> Buscar</button>
+      {% if filtros.busqueda or filtros.categoria or filtros.bajo_minimo %}<a class="btn btn-claro" href="{{ url_for('interfaz.inventario') }}" title="Quitar filtros"><i class="bi bi-x-lg"></i></a>{% endif %}</div>
+  </form>
+</div>
+
+<div class="tarjeta">
+  <div class="table-responsive"><table class="table tabla align-middle" data-paginar data-por-pagina="12">
+    <thead><tr><th>Producto</th><th>Categoría</th><th class="text-end">Precio</th><th class="text-center">Stock</th>
+      <th>Situación <span class="uml-i">verificarStock()</span></th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for p in productos %}
+      <tr class="{{ 'inactivo' if not p.estado }}">
+        <td><span class="fw-semibold nombre-prod">{{ p.nombre }}</span><span class="sub">Cód. {{ p.codigoBarras }} · {{ p.ubicacion }}</span></td>
+        <td>{{ p.categoria }}</td>
+        <td class="text-end fw-semibold text-nowrap">{{ p.precioVenta|bs }}</td>
+        <td class="text-center"><b class="fs-5">{{ p.cantidadActual }}</b><span class="sub text-nowrap">mínimo {{ p.stockMinimo }}</span></td>
+        <td>{% if p.stockSuficiente %}<span class="estado e-Suficiente">Stock suficiente</span>{% else %}<span class="estado e-Bajo">Bajo stock mínimo</span>{% endif %}</td>
+        <td>{% if p.estado %}<span class="estado e-Activo">Activo</span>{% else %}<span class="estado e-Inactivo">Inactivo</span>{% endif %}</td>
+        <td class="text-end"><button class="btn btn-claro btn-sm js-editar" data-bs-toggle="modal" data-bs-target="#modalEditar"
+            data-nombre="{{ p.nombre }}" data-precio="{{ '%.2f'|format(p.precioVenta) }}" data-stock="{{ p.cantidadActual }}" data-minimo="{{ p.stockMinimo }}"
+            data-activo="{{ 1 if p.estado else 0 }}"
+            data-url-precio="{{ url_for('interfaz.actualizar_precio', id_producto=p.idProducto) }}"
+            data-url-stock="{{ url_for('interfaz.ajustar_stock', id_producto=p.idProducto) }}"
+            data-url-estado="{{ url_for('interfaz.cambiar_estado_producto', id_producto=p.idProducto) }}"><i class="bi bi-pencil-square"></i> Editar</button></td>
+      </tr>
+    {% else %}<tr class="sin-datos"><td colspan="7" class="text-secondary text-center py-4">No hay productos con esos filtros.</td></tr>{% endfor %}
+    </tbody></table></div>
+  <p class="small text-secondary mt-3 mb-0"><i class="bi bi-info-circle"></i> Las compras aumentan el stock y las ventas lo disminuyen solas.
+    Aquí se corrige a mano (mermas, conteo físico). Un producto <b>inactivo</b> no se vende ni se puede pedir a un proveedor.</p>
+</div>
+
+<!-- Editar producto -->
+<div class="modal fade" id="modalEditar" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title"><i class="bi bi-pencil-square"></i> <span id="edNombre"></span></h5>
+    <button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+  <div class="modal-body">
+    <form method="post" id="edFormPrecio" class="mb-4">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="form-label" for="edPrecio">Precio de venta (Bs) <span class="uml-i">actualizarPrecio()</span></label>
+      <div class="input-group"><input id="edPrecio" name="precio" type="number" step="0.01" min="0.01" class="form-control" required>
+        <button class="btn btn-marca"><i class="bi bi-check-lg"></i> Guardar precio</button></div>
+    </form>
+    <form method="post" id="edFormStock" class="mb-4">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="form-label" for="edCantidad">Corregir stock · hay <b id="edStock"></b> unidades (mínimo <span id="edMinimo"></span>)</label>
+      <div class="input-group"><input id="edCantidad" name="cantidad" type="number" min="1" value="1" class="form-control" required>
+        <button name="operacion" value="aumentar" class="btn btn-outline-success"><i class="bi bi-plus-circle"></i> Sumar</button>
+        <button name="operacion" value="reducir" class="btn btn-outline-danger"><i class="bi bi-dash-circle"></i> Restar</button></div>
+      <div class="uml">Sumar = <span class="uml-chip">aumentarStock(cantidad)</span> · Restar = <span class="uml-chip">reducirStock(cantidad)</span></div>
+    </form>
+    <form method="post" id="edFormEstado">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="form-label d-block">Venta del producto</label>
+      <button name="estado" value="0" id="edDesactivar" class="btn btn-outline-danger w-100"><i class="bi bi-archive"></i> Retirar de la venta (desactivar)</button>
+      <button name="estado" value="1" id="edActivar" class="btn btn-outline-success w-100"><i class="bi bi-check2-circle"></i> Volver a vender (activar)</button>
+      <div class="uml">Atributo <span class="uml-chip">Producto.estado</span></div>
+    </form>
+  </div>
+</div></div></div>
+
+<!-- Nuevo producto -->
+{% set pv = previo('producto') %}{% set pc = previo('categoria') %}
+<div class="modal fade" id="modalProducto" tabindex="-1" {{ 'data-reabrir' if pv.activo }}><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+  <form method="post" action="{{ url_for('interfaz.crear_producto') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="modal-header"><h5 class="modal-title"><i class="bi bi-plus-lg"></i> Nuevo producto</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-md-4"><label class="form-label">Código de barras *</label><input name="codigoBarras" value="{{ pv.v('codigoBarras') }}" class="form-control" required inputmode="numeric"></div>
+      <div class="col-md-8"><label class="form-label">Nombre *</label><input name="nombre" value="{{ pv.v('nombre') }}" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label">Categoría *</label><select name="idCategoria" class="form-select">
+        {% for c in categorias %}<option value="{{ c.idCategoria }}" {{ 'selected' if pv.v('idCategoria') == c.idCategoria|string }}>{{ c.nombre }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label">Precio de venta (Bs) *</label><input name="precioVenta" value="{{ pv.v('precioVenta') }}" type="number" step="0.01" min="0.01" class="form-control" required></div>
+      <div class="col-md-4"><label class="form-label">Stock inicial</label><input name="stockInicial" type="number" min="0" value="{{ pv.v('stockInicial', '0') }}" class="form-control"></div>
+      <div class="col-md-4"><label class="form-label">Stock mínimo</label><input name="stockMinimo" type="number" min="0" value="{{ pv.v('stockMinimo', '5') }}" class="form-control"></div>
+      <div class="col-md-4"><label class="form-label">Ubicación</label><input name="ubicacion" value="{{ pv.v('ubicacion') }}" class="form-control" placeholder="Pasillo / estante"></div>
+      <div class="col-12"><label class="form-label">Descripción</label><input name="descripcion" value="{{ pv.v('descripcion') }}" class="form-control" placeholder="Opcional"></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-claro" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-marca">Guardar producto</button></div>
+  </form>
+</div></div></div>
+
+<!-- Categorías -->
+<div class="modal fade" id="modalCategorias" tabindex="-1" {{ 'data-reabrir' if pc.activo }}><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title"><i class="bi bi-tags"></i> Categorías</h5><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+  <div class="modal-body">
+    <table class="table tabla align-middle mb-4"><thead><tr><th>Categoría</th><th class="text-center">Productos</th><th>Descripción <span class="uml-i">actualizarDescripcion()</span></th></tr></thead><tbody>
+    {% for c in categorias %}<tr><td class="fw-semibold">{{ c.nombre }}</td><td class="text-center">{{ c.productos }}</td><td>
+      <form method="post" action="{{ url_for('interfaz.actualizar_categoria', id_categoria=c.idCategoria) }}" class="d-flex gap-2">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input name="descripcion" value="{{ c.descripcion }}" class="form-control form-control-sm" aria-label="Descripción"><button class="btn btn-claro btn-sm">Guardar</button></form></td></tr>
+    {% endfor %}</tbody></table>
+    <form method="post" action="{{ url_for('interfaz.crear_categoria') }}" class="row g-2">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="col-12 fw-semibold">Agregar categoría</div>
+      <div class="col-md-5"><input name="nombre" value="{{ pc.v('nombre') }}" class="form-control" placeholder="Nombre *" required></div>
+      <div class="col-md-5"><input name="descripcion" value="{{ pc.v('descripcion') }}" class="form-control" placeholder="Descripción"></div>
+      <div class="col-md-2"><button class="btn btn-marca w-100">Agregar</button></div>
+    </form>
+  </div>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll(".js-editar").forEach((b) => b.addEventListener("click", () => {
+  const d = b.dataset, activo = d.activo === "1";
+  document.getElementById("edNombre").textContent = d.nombre;
+  document.getElementById("edPrecio").value = d.precio;
+  document.getElementById("edStock").textContent = d.stock;
+  document.getElementById("edMinimo").textContent = d.minimo;
+  document.getElementById("edCantidad").value = 1;
+  document.getElementById("edFormPrecio").action = d.urlPrecio;
+  document.getElementById("edFormStock").action = d.urlStock;
+  const fe = document.getElementById("edFormEstado");
+  fe.action = d.urlEstado;
+  document.getElementById("edDesactivar").classList.toggle("d-none", !activo);
+  document.getElementById("edActivar").classList.toggle("d-none", activo);
+  if (activo) { fe.dataset.confirmar = `«${d.nombre}» dejará de aparecer en la caja y no se podrá pedir a proveedores.`; fe.dataset.botonConfirmar = "Sí, retirar"; }
+  else { delete fe.dataset.confirmar; }
+  fe.dataset.confirmado = "";
+}));
+// el formulario de estado pide confirmación solo al desactivar (se arma aquí porque cambia según el producto)
+document.getElementById("edFormEstado").addEventListener("submit", async (ev) => {
+  const f = ev.currentTarget;
+  if (!f.dataset.confirmar || f.dataset.confirmado === "1") return;
+  ev.preventDefault();
+  bootstrap.Modal.getInstance(document.getElementById("modalEditar")).hide();
+  if (await window.confirmar(f.dataset.confirmar, f.dataset.botonConfirmar)) { f.dataset.confirmado = "1"; f.querySelector("#edDesactivar").click(); }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block titulo %}Gestionar compras y órdenes de compra{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div class="icono i-compras"><i class="bi bi-truck"></i></div>
+  <div><h1>Gestionar compras y órdenes de compra</h1>
+    <p>Pida productos a los proveedores y registre lo que llega.</p>
+    <div class="uml">Actores: Dueño/Administrador y Proveedor · Componente Gestión de Compras (ICompras) · Clases OrdenCompra, DetalleOrdenCompra, Compra, DetalleCompra y Proveedor</div></div>
+</div>
+
+{% set aprobadas = ordenes|selectattr('estado', 'equalto', 'Aprobada')|list %}
+{% set pendientes = ordenes|selectattr('estado', 'equalto', 'Pendiente')|list %}
+<ul class="nav nav-pestanas" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ordenes" type="button"><i class="bi bi-list-check"></i> Órdenes de compra<span class="contador">{{ ordenes|length }}</span></button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#nueva" type="button"><i class="bi bi-file-earmark-plus"></i> Nueva orden</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#proveedores" type="button"><i class="bi bi-building"></i> Proveedores<span class="contador">{{ proveedores|length }}</span></button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#compras" type="button"><i class="bi bi-bag-check"></i> Compras recibidas<span class="contador">{{ compras|length }}</span></button></li>
+</ul>
+
+<div class="tab-content">
+  <!-- Órdenes -->
+  <div class="tab-pane fade show active" id="ordenes">
+    {% if aprobadas %}<div class="alert alert-info"><i class="bi bi-truck"></i><span>Hay <b>{{ aprobadas|length }}</b> orden(es) aprobada(s) esperando al proveedor.
+      Cuando llegue la mercadería, escriba el número de factura y pulse <b>Recibir</b>.</span></div>{% endif %}
+    {% if pendientes %}<div class="alert alert-warning"><i class="bi bi-hourglass-split"></i><span><b>{{ pendientes|length }}</b> orden(es) esperando aprobación.
+      <a href="{{ url_for('interfaz.aprobaciones') }}">Revisarlas</a></span></div>{% endif %}
+    <div class="tarjeta">
+      <div class="table-responsive"><table class="table tabla align-middle" data-paginar data-buscar="Buscar por proveedor, número o estado" data-por-pagina="8">
+        <thead><tr><th>N.º y fecha</th><th>Proveedor y productos</th><th>Solicitó / decidió</th><th class="text-end">Total</th><th>Estado</th><th style="min-width:170px">Acción</th></tr></thead>
+        <tbody>
+        {% for o in ordenes %}
+          <tr><td class="text-nowrap"><b>N.º {{ o.idOrdenCompra }}</b><span class="sub">{{ o.fechaSolicitud.strftime('%d/%m/%Y') }}</span><span class="sub">{{ o.fechaSolicitud.strftime('%H:%M') }}</span></td>
+            <td><span class="fw-semibold">{{ o.proveedor }}</span>
+              <span class="sub">{% for d in o.detalles %}{{ d.cantidadSolicitada }} × {{ d.producto }}{% if not loop.last %} · {% endif %}{% endfor %}</span></td>
+            <td>{{ o.solicita }}<span class="sub">{{ o.aprueba or 'Sin decidir' }}</span></td>
+            <td class="text-end fw-semibold text-nowrap">{{ o.totalEstimado|bs }}</td>
+            <td><span class="estado e-{{ o.estado }}">{{ o.estado }}</span></td>
+            <td>
+              {% if o.estado == 'Aprobada' %}
+                <form method="post" action="{{ url_for('interfaz.registrar_recepcion', id_orden=o.idOrdenCompra) }}" class="d-grid gap-1">
+                  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                  <input name="nroDocumento" class="form-control form-control-sm" placeholder="N.º de factura" required aria-label="Número de factura">
+                  <button class="btn btn-success btn-sm"><i class="bi bi-box-arrow-in-down"></i> Recibir</button></form>
+                <span class="uml-i">confirmarCompra()</span>
+              {% elif o.estado == 'Pendiente' %}<a class="btn btn-claro btn-sm text-nowrap" href="{{ url_for('interfaz.aprobaciones') }}"><i class="bi bi-hourglass-split"></i> Por aprobar</a>
+              {% elif o.estado == 'Completada' and o.estadoCompra == 'Cancelada' %}<span class="text-danger"><i class="bi bi-x-circle"></i> <span class="text-nowrap">Compra N.º {{ o.idCompra }}</span> anulada</span>
+              {% elif o.estado == 'Completada' %}<span class="text-secondary"><i class="bi bi-check2-circle"></i> Recibida · <span class="text-nowrap">compra N.º {{ o.idCompra }}</span></span>
+              {% else %}<span class="text-secondary">—</span>{% endif %}
+            </td></tr>
+        {% else %}<tr class="sin-datos"><td colspan="6" class="text-secondary text-center py-4">Todavía no hay órdenes de compra.</td></tr>{% endfor %}
+        </tbody></table></div>
+      <div class="uml">Al recibir: <span class="uml-chip">Compra.confirmarCompra()</span> crea la Compra y sus DetalleCompra, hace
+        <span class="uml-chip">aumentarStock()</span> por producto y la orden queda Completada.</div>
+    </div>
+  </div>
+
+  <!-- Nueva orden -->
+  <div class="tab-pane fade" id="nueva">
+    <div class="tarjeta" style="max-width:900px">
+      <h2><i class="bi bi-file-earmark-plus"></i> Nueva orden de compra</h2>
+      {% set po = previo('orden') %}
+      <form method="post" action="{{ url_for('interfaz.crear_orden') }}" id="formOrden"
+            data-previo='{{ {"productos": po.lista("idProducto"), "cantidades": po.lista("cantidad"), "costos": po.lista("costo")}|tojson }}'>
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label class="form-label" for="proveedorOrden">Proveedor *</label>
+        <select name="idProveedor" id="proveedorOrden" class="form-select mb-3" required>
+          <option value="">Seleccione un proveedor</option>
+          {% for pr in proveedores %}<option value="{{ pr.idProveedor }}" {{ 'selected' if po.v('idProveedor') == pr.idProveedor|string }}>{{ pr.nombre }}</option>{% endfor %}
+        </select>
+        <div class="table-responsive"><table class="table tabla align-middle mb-2"><thead><tr><th>Producto</th><th style="width:110px">Cantidad</th><th style="width:150px">Costo unitario (Bs)</th><th style="width:50px"></th></tr></thead>
+          <tbody id="lineas"></tbody></table></div>
+        <button type="button" class="btn btn-claro btn-sm" id="agregarLinea"><i class="bi bi-plus-lg"></i> Agregar otro producto</button>
+        <div class="total-caja mt-3"><span>Total estimado</span><b id="totalOrden">Bs 0,00</b></div>
+        <div class="uml mb-2">Al guardar: <span class="uml-chip">agregarDetalle()</span> y <span class="uml-chip">calcularTotal()</span> →
+          <span class="uml-chip">enviarAprobacion()</span> → estado Pendiente.</div>
+        <button class="btn btn-success btn-lg w-100"><i class="bi bi-send"></i> Crear orden y enviar a aprobación</button>
+      </form>
+      <template id="plantillaLinea"><tr>
+        <td><select name="idProducto" class="form-select" required aria-label="Producto"><option value="">Seleccione…</option>
+          {% for p in productos %}<option value="{{ p.idProducto }}">{{ p.nombre }}{{ ' — bajo stock mínimo' if p.idProducto in bajo_minimo }} (hay {{ p.cantidadActual }})</option>{% endfor %}</select></td>
+        <td><input name="cantidad" type="number" min="1" value="1" class="form-control" required aria-label="Cantidad"></td>
+        <td><input name="costo" type="number" min="0.01" step="0.01" class="form-control" required aria-label="Costo unitario"></td>
+        <td><button type="button" class="btn btn-link text-danger quitar" title="Quitar"><i class="bi bi-x-lg"></i></button></td>
+      </tr></template>
+    </div>
+  </div>
+
+  <!-- Proveedores -->
+  <div class="tab-pane fade" id="proveedores">
+    <div class="row g-4">
+      <div class="col-xl-8"><div class="tarjeta">
+        <div class="table-responsive"><table class="table tabla align-middle" data-paginar data-buscar="Buscar proveedor" data-por-pagina="8">
+          <thead><tr><th>Proveedor</th><th>Teléfono</th><th>Correo</th><th></th></tr></thead><tbody>
+          {% for pr in proveedores %}{% set pe = previo('proveedor-%d' % pr.idProveedor) %}<tr><td><span class="fw-semibold">{{ pr.nombre }}</span><span class="sub">{{ pr.direccion }}</span></td>
+            <td class="text-nowrap">{{ pr.telefono }}</td><td>{{ pr.correo }}</td>
+            <td class="text-end"><button class="btn btn-claro btn-sm js-editar-proveedor" data-bs-toggle="modal" data-bs-target="#modalProveedor"
+              data-url="{{ url_for('interfaz.actualizar_proveedor', id_proveedor=pr.idProveedor) }}" data-nombre="{{ pe.v('nombre', pr.nombre) }}"
+              data-telefono="{{ pe.v('telefono', pr.telefono) }}" data-correo="{{ pe.v('correo', pr.correo) }}" data-direccion="{{ pe.v('direccion', pr.direccion) }}"
+              {{ 'data-reabrir-click' if pe.activo }}><i class="bi bi-pencil-square"></i> Editar</button></td></tr>
+          {% else %}<tr class="sin-datos"><td colspan="4" class="text-secondary text-center py-4">No hay proveedores.</td></tr>{% endfor %}
+          </tbody></table></div>
+      </div></div>
+      <div class="col-xl-4"><div class="tarjeta">
+        <h2><i class="bi bi-plus-lg"></i> Registrar proveedor</h2>
+        <form method="post" action="{{ url_for('interfaz.registrar_proveedor') }}" class="row g-3">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          {% set pn = previo('proveedor') %}
+          <div class="col-12"><label class="form-label">Nombre *</label><input name="nombre" value="{{ pn.v('nombre') }}" class="form-control" required></div>
+          <div class="col-12"><label class="form-label">Teléfono</label><input name="telefono" value="{{ pn.v('telefono') }}" class="form-control" inputmode="tel" placeholder="Ej.: 3-3415566"></div>
+          <div class="col-12"><label class="form-label">Correo</label><input name="correo" value="{{ pn.v('correo') }}" type="email" class="form-control" placeholder="ventas@proveedor.com"></div>
+          <div class="col-12"><label class="form-label">Dirección</label><input name="direccion" value="{{ pn.v('direccion') }}" class="form-control"></div>
+          <div class="col-12"><button class="btn btn-marca w-100">Registrar proveedor</button></div>
+        </form>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Compras recibidas -->
+  <div class="tab-pane fade" id="compras">
+    <div class="tarjeta">
+      <div class="table-responsive"><table class="table tabla align-middle" data-paginar data-buscar="Buscar por factura, proveedor o número" data-por-pagina="8">
+        <thead><tr><th>N.º</th><th>Proveedor</th><th>Factura</th><th>Fecha</th><th>Orden</th><th class="text-end">Total</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        {% for c in compras %}
+          <tr><td class="fw-bold">{{ c.idCompra }}</td><td>{{ c.proveedor }}</td><td>{{ c.nroDocumento }}</td>
+            <td class="text-nowrap">{{ c.fechaHora|fecha }}</td><td>N.º {{ c.idOrdenCompra }}</td>
+            <td class="text-end fw-semibold text-nowrap">{{ c.total|bs }}</td>
+            <td><span class="estado e-{{ c.estado }}">{{ c.estado }}</span></td>
+            <td class="text-end">{% if c.estado == 'Confirmada' %}
+              <form method="post" action="{{ url_for('interfaz.anular_compra', id_compra=c.idCompra) }}"
+                    data-confirmar="Se anulará la compra N.º {{ c.idCompra }} y sus productos se retirarán del inventario. Esta acción no se puede deshacer."
+                    data-boton-confirmar="Sí, anular compra">
+                <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                <button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-circle"></i> Anular <span class="uml-i">cancelarCompra()</span></button></form>{% endif %}</td></tr>
+        {% else %}<tr class="sin-datos"><td colspan="8" class="text-secondary text-center py-4">Todavía no hay compras recibidas.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalProveedor" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form method="post" id="formProveedor">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="modal-header"><h5 class="modal-title"><i class="bi bi-building"></i> Editar proveedor</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+    <div class="modal-body row g-3">
+      <div class="col-12"><label class="form-label">Nombre *</label><input name="nombre" id="prNombre" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label">Teléfono</label><input name="telefono" id="prTelefono" class="form-control" inputmode="tel"></div>
+      <div class="col-md-6"><label class="form-label">Correo</label><input name="correo" id="prCorreo" type="email" class="form-control"></div>
+      <div class="col-12"><label class="form-label">Dirección</label><input name="direccion" id="prDireccion" class="form-control"></div>
+      <div class="col-12 uml">Usa <span class="uml-chip">Proveedor.actualizarDatos()</span></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-claro" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-marca">Guardar cambios</button></div>
+  </form>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const lineas = document.getElementById("lineas"), plantilla = document.getElementById("plantillaLinea");
+const bsf = (n) => "Bs " + Number(n || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+function recalcular() {
+  let t = 0;
+  lineas.querySelectorAll("tr").forEach((tr) => t += (+tr.querySelector("[name=cantidad]").value || 0) * (+tr.querySelector("[name=costo]").value || 0));
+  document.getElementById("totalOrden").textContent = bsf(t);
+}
+function agregarLinea() {
+  lineas.appendChild(plantilla.content.cloneNode(true));
+  const tr = lineas.lastElementChild;
+  tr.querySelector(".quitar").onclick = () => { if (lineas.children.length > 1) { tr.remove(); recalcular(); } };
+  tr.querySelectorAll("input").forEach((i) => i.oninput = recalcular);
+}
+document.getElementById("agregarLinea").onclick = () => agregarLinea();
+// si la orden dio error, se vuelven a poner los productos que ya se habían escrito
+const previoOrden = JSON.parse(document.getElementById("formOrden").dataset.previo || "{}");
+if ((previoOrden.productos || []).length) {
+  previoOrden.productos.forEach((p, i) => {
+    agregarLinea();
+    const tr = lineas.lastElementChild;
+    tr.querySelector("[name=idProducto]").value = p;
+    tr.querySelector("[name=cantidad]").value = previoOrden.cantidades[i] || 1;
+    tr.querySelector("[name=costo]").value = previoOrden.costos[i] || "";
+  });
+  recalcular();
+} else {
+  agregarLinea();
+}
+document.querySelectorAll(".js-editar-proveedor").forEach((b) => b.addEventListener("click", () => {
+  const d = b.dataset;
+  document.getElementById("formProveedor").action = d.url;
+  document.getElementById("prNombre").value = d.nombre; document.getElementById("prTelefono").value = d.telefono;
+  document.getElementById("prCorreo").value = d.correo; document.getElementById("prDireccion").value = d.direccion;
+}));
+</script>
+{% endblock %}

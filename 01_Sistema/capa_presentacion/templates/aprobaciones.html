@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Aprobar órdenes de compra{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div class="icono i-compras"><i class="bi bi-patch-check"></i></div>
+  <div><h1>Aprobar órdenes de compra</h1>
+    <p>Revise cada pedido antes de que se haga la compra.</p>
+    <div class="uml">Actor Dueño/Administrador · <span class="uml-chip">OrdenCompra.aprobar()</span> Pendiente → Aprobada ·
+      <span class="uml-chip">rechazar()</span> Pendiente → Rechazada</div></div>
+</div>
+<div class="row g-4">
+  <div class="col-xl-8">
+    <h2 class="h5 fw-bold mb-3">Pendientes de aprobación <span class="estado e-Pendiente ms-1">{{ pendientes|length }}</span></h2>
+    {% for o in pendientes %}
+    <div class="tarjeta mb-3">
+      <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+        <div><div class="fs-5 fw-bold">Orden N.º {{ o.idOrdenCompra }} · {{ o.proveedor }}</div>
+          <div class="text-secondary">Pedida por {{ o.solicita }} el {{ o.fechaSolicitud|fecha }}</div></div>
+        <div class="text-end"><div class="text-secondary small">Total estimado</div><div class="fs-4 fw-bold">{{ o.totalEstimado|bs }}</div></div>
+      </div>
+      <div class="table-responsive"><table class="table tabla align-middle my-2"><thead><tr><th>Producto</th><th class="text-center">Cantidad</th><th class="text-end">Costo unitario</th><th class="text-end">Subtotal</th></tr></thead><tbody>
+        {% for d in o.detalles %}<tr><td>{{ d.producto }}</td><td class="text-center">{{ d.cantidadSolicitada }}</td><td class="text-end">{{ d.costoEstimado|bs }}</td><td class="text-end fw-semibold">{{ d.subtotal|bs }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      <div class="d-flex gap-2 justify-content-end flex-wrap">
+        <form method="post" action="{{ url_for('interfaz.decidir_orden', id_orden=o.idOrdenCompra, decision='rechazar') }}"
+              data-confirmar="La orden N.º {{ o.idOrdenCompra }} de {{ o.proveedor }} quedará rechazada y ya no se podrá comprar." data-boton-confirmar="Sí, rechazar">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-danger"><i class="bi bi-x-lg"></i> Rechazar</button></form>
+        <form method="post" action="{{ url_for('interfaz.decidir_orden', id_orden=o.idOrdenCompra, decision='aprobar') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-success"><i class="bi bi-check-lg"></i> Aprobar</button></form>
+      </div>
+    </div>
+    {% else %}
+    <div class="tarjeta text-center py-5"><i class="bi bi-clipboard-check fs-1" style="color:var(--exito)"></i>
+      <div class="fs-5 fw-semibold mt-2">No hay órdenes pendientes</div><div class="text-secondary">Todo está al día.</div></div>
+    {% endfor %}
+  </div>
+  <div class="col-xl-4">
+    <div class="tarjeta">
+      <h2><i class="bi bi-clock-history"></i> Últimas decisiones</h2>
+      {% for o in decididas %}
+        <div class="d-flex justify-content-between align-items-center border-bottom py-2 gap-2">
+          <span><b>Orden N.º {{ o.idOrdenCompra }}</b><span class="d-block small text-secondary">{{ o.proveedor }} · {{ o.aprueba }}</span></span>
+          <span class="estado e-{{ o.estado }}">{{ o.estado }}</span></div>
+      {% else %}<div class="text-secondary">Sin decisiones todavía.</div>{% endfor %}
+      <p class="small text-secondary mt-3 mb-0">Una orden <b>aprobada</b> se recibe en <a href="{{ url_for('interfaz.compras') }}">Gestionar compras</a> cuando llega el proveedor.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

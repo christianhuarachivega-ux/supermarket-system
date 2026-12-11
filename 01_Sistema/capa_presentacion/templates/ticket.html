@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Venta N.º {{ venta.idVenta }}{% endblock %}
+{% block contenido %}
+<div class="cabecera no-imprimir">
+  <div class="icono i-ventas"><i class="bi bi-receipt"></i></div>
+  <div><h1>Venta N.º {{ venta.idVenta }} <span class="estado e-{{ venta.estado }} align-middle fs-6">{{ venta.estado }}</span></h1>
+    <p>Comprobante de venta</p>
+    <div class="uml">Registrar ventas «include» Registrar pago · objetos Venta, DetalleVenta y Pago</div></div>
+  <div class="acciones">
+    <button class="btn btn-claro" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+    {% if actor_empleado %}<a class="btn btn-acento" href="{{ url_for('interfaz.ventas') }}"><i class="bi bi-plus-lg"></i> Nueva venta</a>
+    {% else %}<a class="btn btn-claro" href="{{ url_for('interfaz.empleados', ver=venta.idEmpleado) }}"><i class="bi bi-arrow-left"></i> Volver a las ventas del empleado</a>{% endif %}
+    {% if es_admin and venta.estado == 'Confirmada' %}
+    <form method="post" action="{{ url_for('interfaz.anular_venta', id_venta=venta.idVenta) }}"
+          data-confirmar="Se anulará la venta N.º {{ venta.idVenta }} y sus productos volverán al inventario. Esta acción no se puede deshacer."
+          data-boton-confirmar="Sí, anular venta">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-danger"><i class="bi bi-x-circle"></i> Anular venta <span class="uml-i">cancelarVenta()</span></button></form>
+    {% endif %}
+  </div>
+</div>
+<div class="ticket">
+  <div class="marca-ticket">SUPERMARKET SYSTEM</div>
+  <div class="text-center">Comprobante de venta</div>
+  <hr>
+  <div>Venta N.º: <b>{{ venta.idVenta }}</b></div>
+  <div>Fecha y hora: {{ venta.fechaHora|fecha }}</div>
+  <div>Atendió: {{ venta.empleado }} ({{ venta.cargoEmpleado }})</div>
+  <div>Cliente: {{ venta.cliente or 'Sin cliente' }}</div>
+  <div>Estado: <b>{{ venta.estado }}</b></div>
+  <hr>
+  {% for d in venta.detalles %}
+  <div>{{ d.producto }}</div>
+  <div class="d-flex justify-content-between"><span>{{ d.cantidad }} × {{ d.precioUnitario|bs }}</span><span>{{ d.subtotal|bs }}</span></div>
+  {% endfor %}
+  <hr>
+  <div class="d-flex justify-content-between total"><span>TOTAL</span><span>{{ venta.total|bs }}</span></div>
+  {% if venta.pago %}
+  <hr>
+  <div>Pago N.º {{ venta.pago.idPago }} · {{ venta.pago.metodoPago }} · {{ venta.pago.estado }}</div>
+  <div class="d-flex justify-content-between"><span>Recibido</span><span>{{ venta.pago.monto|bs }}</span></div>
+  <div class="d-flex justify-content-between"><span>Cambio</span><span>{{ venta.pago.cambio|bs }}</span></div>
+  {% endif %}
+  <hr><div class="text-center">¡Gracias por su compra!</div>
+</div>
+{% endblock %}
